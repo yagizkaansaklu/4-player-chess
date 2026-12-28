@@ -1,5 +1,6 @@
 import {randomInt,createHash} from 'node:crypto'
 import {initial,move,resign,expire} from '../public/game.js'
+import {queueStore} from './queue.js'
 
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const code=()=>Array.from({length:7},()=>alphabet[randomInt(alphabet.length)]).join('')
@@ -17,20 +18,16 @@ async function redis(...cmd){
   if(data.error)throw Error('Redis command failed')
   return data.result
 }
-function local(){
-  if(url&&key)return false
-  requireThat(!process.env.VERCEL&&!url&&!key,'Çevrim içi oyun için Vercel projesine Upstash Redis bağlayıp yeniden dağıt.')
-  return true
-}
+const backend=process.env.VERCEL&&!(url&&key)?queueStore():{read,save}
 async function read(id){
-  if(!local())return redis('GET','dortsah:'+id)
+  if(url&&key)return redis('GET','dortsah:'+id)
   const entry=storage.get(id)
   return entry?.expires>Date.now()?entry.value:null
 }
 // Keep changes to all four seats, clocks and the board atomic across function instances.
 async function save(id,old,r){
   const value=JSON.stringify(r)
-  if(local()){
+  if(!(url&&key)){
     if((storage.get(id)?.value??null)!==old)return false
     storage.set(id,{value,expires:Date.now()+ttl*1000})
     if(storage.size>500)for(const [k,v] of storage)if(v.expires<Date.now())storage.delete(k)
@@ -104,19 +101,19 @@ export async function request(d){
     requireThat(['team','solo'].includes(d.mode)&&[0,2,5,10].includes(d.minutes),'Ayarlar geçersiz.')
     const r={id:code(),seats:[{user,name},null,null,null],host:user,mode:d.mode,
       minutes:d.minutes,rev:1,round:1,g:null,votes:[]}
-    requireThat(await save(r.id,null,r),'Tekrar dene.')
+    requireThat(await backend.save(r.id,null,r),'Tekrar dene.')
     return view(r,user,Date.now())
   }
   requireThat(typeof d.id==='string'&&/^[A-Z2-9]{7}$/.test(d.id),'7 karakterli oda kodunu gir.')
   for(let attempt=0;attempt<6;attempt++){
-    const old=await read(d.id)
+    const old=await backend.read(d.id)
     requireThat(old,'Oda bulunamadı veya süresi doldu.')
-    const r=JSON.parse(old), now=Date.now()
+    const r=JSON.parse(old.value??old), now=Date.now()
     const timedOut=r.g&&expire(r.g,now)
     if(!timedOut&&(d.action==='poll'||!act(r,user,d,now)))
       return d.action==='poll'&&r.rev===d.rev?{now,rev:r.rev}:view(r,user,now)
     r.rev++
-    if(await save(r.id,old,r))return view(r,user,now)
+    if(await backend.save(r.id,old,r))return view(r,user,now)
   }
   throw new Issue('Oda güncellendi. Yeniden dene.')
 }

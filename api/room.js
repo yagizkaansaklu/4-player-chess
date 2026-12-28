@@ -1,4 +1,5 @@
 import {request,Issue} from '../server/rooms.js'
+import {QueueError} from '../server/queue.js'
 export async function POST(req){
   const reply=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}})
   if(!req.headers.get('content-type')?.startsWith('application/json'))return reply({error:'JSON gerekli.'},415)
@@ -9,6 +10,6 @@ export async function POST(req){
   }catch(e){
     if(e instanceof Issue||e instanceof SyntaxError)return reply({error:e.message},400)
     console.error('Room storage:',e.message)
-    return reply({error:'Oda sunucusuna erişilemiyor. Biraz sonra tekrar dene.'},503)
+    return reply({error:'Oda sunucusuna erişilemiyor. Biraz sonra tekrar dene.',code:e instanceof QueueError?e.message:'ROOM'},503)
   }
 }
