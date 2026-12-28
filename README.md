@@ -5,15 +5,14 @@ Tarayıcıda dört kişilik satranç. Hesap açmadan takma adla odaya katılabil
 ## Vercel'e kurulum
 
 1. ZIP dosyasını aç. İçinde `package.json`, `api`, `server` ve `public` görünen dizini GitHub'a yükle. Bu dizini Vercel'de **Add New → Project** ile içe aktar. Framework olarak **Other** seç. `vercel.json` çıktı dizinini `public` olarak ayarlar. Yalnızca public klasörünü yükleme.
-2. Projenin **Storage** bölümünden [Upstash Redis](https://upstash.com/docs/redis/howto/vercelintegration) veritabanı oluştur veya mevcut olanı projeye bağla. Production ortamını seç. Mümkünse veritabanını fonksiyonla aynı bölgede tut.
-3. **Settings → Environment Variables** bölümünde `KV_REST_API_URL` ve `KV_REST_API_TOKEN` bulunduğunu kontrol et. Alternatif olarak `UPSTASH_REDIS_REST_URL` ve `UPSTASH_REDIS_REST_TOKEN` ikilisi de desteklenir. Yazma yetkili REST token gerekir. Anahtarları kodun içine veya tarayıcıya koyma.
-4. **Deployments → Redeploy** ile yeni değişkenleri etkinleştir. Arkadaşlarınla herkese açık Production adresini paylaş. Kimlik doğrulaması isteyen bir preview bağlantısı kullanma.
+2. **Deploy** ile yayınla. Herkese açık Production adresini arkadaşlarınla paylaş. Çevrim içi odalar varsayılan olarak [Vercel Queues](https://vercel.com/docs/queues/api) kullanır. Sunucu, Vercel'in sağladığı OIDC kimliğiyle çalışır. Ek veritabanı kurulumu gerekmez.
+3. İstersen **Storage** üzerinden [Upstash Redis](https://upstash.com/docs/redis/howto/vercelintegration) bağlayıp yeniden dağıtabilirsin. Hem `KV_REST_API_URL` hem `KV_REST_API_TOKEN` varsa Redis önceliklidir. Alternatif olarak `UPSTASH_REDIS_REST_URL` ve `UPSTASH_REDIS_REST_TOKEN` ikilisi de desteklenir. Depolama yöntemi değiştiğinde mevcut odalar aktarılmaz. Anahtarları kodun içine veya tarayıcıya koyma.
 
-GitHub yerine proje dizininde `npx vercel --prod` çalıştırabilirsin. İlk dağıtımdan sonra Redis bağlantısını kurup tekrar dağıt. Bu bağlantı yalnızca çevrim içi odalar için gereklidir.
+GitHub yerine proje dizininde `npx vercel --prod` çalıştırabilirsin.
 
 ## Yerel kullanım
 
-Node.js 22 veya üzeriyle proje dizininde `npm run dev` çalıştır, [yerel sayfayı](http://localhost:3000) aç. Çalışma zamanı için ek npm paketi gerekmez. Redis ayarı yoksa yerel sunucu odaları bellekte tutar. Sunucu kapanınca bu odalar silinir. Kurallar ve oda testleri için `npm run build` çalıştır.
+Node.js 22 veya üzeriyle proje dizininde önce `npm ci`, ardından `npm run dev` çalıştır. [Yerel sayfayı](http://localhost:3000) aç. Redis ayarı yoksa yerel sunucu odaları bellekte tutar. Sunucu kapanınca bu odalar silinir. Kurallar ve oda testleri için `npm run build` çalıştır.
 
 ## Oyun
 
@@ -26,8 +25,8 @@ Node.js 22 veya üzeriyle proje dizininde `npm run dev` çalıştır, [yerel say
 
 ## Teknik notlar
 
-`api/room.js` sunucu tarafındaki HTTP giriş noktasıdır. `server/rooms.js` oda ve oyuncu yetkilerini kontrol eder. Redis üzerinde eşzamanlı değişiklikleri atomik olarak kaydeder. `public/game.js` tarayıcıda aday kareleri hesaplar ve sunucuda hamleleri tekrar doğrular.
+`api/room.js` sunucu tarafındaki HTTP giriş noktasıdır. `server/rooms.js` oda ve oyuncu yetkilerini kontrol eder. `server/queue.js` her oda için ayrı bir kuyruk kullanır. Aynı sürüm numarasıyla gelen güncellemelerden yalnızca biri işlenir. Yeni durum okunabildiğinde önceki mesaj onaylanır. `public/game.js` tarayıcıda aday kareleri hesaplar ve sunucuda hamleleri tekrar doğrular.
 
-Oda son değişiklikten 24 saat sonra silinir. Aktif sayfalar yaklaşık 1–2 saniyelik aralıklarla durum sorgular. Bu sorgular Vercel ve Redis kullanımına dahildir. Büyük, herkese açık dağıtımlarda kota ve istek sınırlaması ayarla. Oda bağlantısını bilen kişiler boş koltuklara katılabilir.
+Oda son değişiklikten 24 saat sonra silinir. Aktif sayfalar yaklaşık 1–2 saniyelik aralıklarla durum sorgular. Bu sorgular Vercel Functions ve seçili depolama hizmetinin kullanımına dahildir. Büyük, herkese açık dağıtımlarda kota ve istek sınırlaması ayarla. Oda bağlantısını bilen kişiler boş koltuklara katılabilir.
 
 Manrope yazı tipi SIL Open Font License ile dağıtılır. Lisans `public/OFL.txt` içindedir.
