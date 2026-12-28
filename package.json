@@ -1,0 +1,13 @@
+{
+  "name": "dort-sah",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node server/dev.js",
+    "start": "node server/dev.js",
+    "test": "node --test",
+    "build": "node --check public/app.js && node --check api/room.js && node --test"
+  },
+  "engines": { "node": ">=22" }
+}
